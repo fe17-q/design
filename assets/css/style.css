@@ -646,20 +646,28 @@ html.brewing, html.brewing body { overflow: hidden; }
 .menu-intro { max-width: 54ch; color: var(--muted); line-height: 1.55; }
 
 /* =========================================================
-   Bean wall behind the menu board (drawn by assets/js/beans.js)
+   Bean wall: the whole home page sits on roasted beans (drawn by assets/js/beans.js)
    ========================================================= */
-.menu-view { overflow-x: clip; }
-.menu-stage { position: relative; padding-block: 72px; margin-block: -24px; }
-.menu-stage .board-card { position: relative; z-index: 1; box-shadow: inset 0 0 0 1px var(--board-line), 0 30px 60px -10px rgba(10, 5, 2, .55), 0 0 0 1px rgba(10, 5, 2, .25); }
-.bean-wall {
-  position: absolute; z-index: 0; top: 0; bottom: 0; left: 50%;
-  width: 100vw; height: 100%; transform: translateX(-50%);
-  display: block; background: #1c0e07;
+.menu-view {
+  position: relative; overflow-x: clip; isolation: isolate;
+  background: #160b05;
+  /* the home page is always dark now, so its text is always light */
+  --ink: #f6ead8; --muted: #dccab4; --line: rgba(246, 234, 216, .38); --paper: #1a0d06; --crema: #e7ad66;
+  color: var(--ink);
 }
-/* the wall sits a little below the page, like beans in a tray */
-.menu-stage::after {
-  content: ""; position: absolute; z-index: 0; top: 0; bottom: 0; left: 50%; width: 100vw; transform: translateX(-50%);
-  pointer-events: none;
-  box-shadow: inset 0 14px 18px -10px rgba(8, 3, 1, .75), inset 0 -14px 18px -10px rgba(8, 3, 1, .75);
-  background: radial-gradient(ellipse 70% 90% at 50% 50%, transparent 55%, rgba(8, 3, 1, .35));
+.bean-wall { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; display: block; }
+.bean-scrim {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(ellipse 120% 80% at 50% 50%, transparent 45%, rgba(10, 4, 1, .5)),
+    linear-gradient(100deg, rgba(14, 6, 2, .5), rgba(14, 6, 2, .12) 70%),
+    linear-gradient(180deg, rgba(14, 6, 2, .3), transparent 50%);
 }
+.menu-wrap { position: relative; }
+.menu-head h1, .menu-head .role, .menu-head .menu-intro, .menu-head .label, .menu-foot {
+  text-shadow: 0 1px 2px rgba(8, 3, 1, .8), 0 0 18px rgba(8, 3, 1, .7), 0 0 40px rgba(8, 3, 1, .5);
+}
+.menu-view .btn.ghost, .menu-view .theme-switch { background: rgba(20, 9, 4, .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.menu-view .menu-foot { color: var(--muted); }
+.menu-stage { position: relative; }
+.menu-stage .board-card { position: relative; z-index: 1; box-shadow: inset 0 0 0 1px var(--board-line), 0 30px 70px -10px rgba(4, 2, 1, .8), 0 0 0 1px rgba(4, 2, 1, .5); }
