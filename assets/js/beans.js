@@ -1,0 +1,184 @@
+/* Bean wall: the home page sits on a pile of roasted beans, smooth side up.
+   Move the cursor (or a finger) over them and the beans nearby roll over to show
+   their crease, then slowly roll back. Beans under the text and the menu stay put.
+   The beans are pre-rendered 3D sprites (assets/img/beans.webp): 8 beans, each in
+   13 frames of one roll from the smooth side to the crease side. */
+(function () {
+  var view = document.querySelector(".menu-view");
+  if (!view) return;
+  var canvas = document.createElement("canvas");
+  canvas.className = "bean-wall";
+  canvas.setAttribute("aria-hidden", "true");
+  var scrim = document.createElement("div");
+  scrim.className = "bean-scrim";
+  view.insertBefore(scrim, view.firstChild);
+  view.insertBefore(canvas, view.firstChild);
+  var ctx = canvas.getContext("2d");
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  var CELL = 112, BEAN = 96, FRAMES = 13, VARIANTS = 8;   /* atlas layout, in atlas pixels */
+  var atlas = new Image();
+  atlas.src = "assets/img/beans.webp";
+
+  /* seeded random, so the pile is the same on every visit */
+  var seed = 7;
+  function rand() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+  function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+
+  var beans = [], cw = 0, ch = 0, dpr = 1, L = 44, ready = false;
+  var BG = "#160b05";
+
+  function layout() {
+    seed = 7; beans = [];
+    var sx = L * 0.6, sy = L * 0.46;
+    var cols = Math.ceil(cw / sx) + 2, rows = Math.ceil(ch / sy) + 2;
+    for (var r = -1; r < rows; r++) {
+      for (var q = -1; q < cols; q++) {
+        beans.push({
+          x: q * sx + (r % 2 ? sx / 2 : 0) + (rand() - 0.5) * sx * 0.8,
+          y: r * sy + (rand() - 0.5) * sy * 0.9,
+          a: rand() * Math.PI * 2,
+          s: 0.88 + rand() * 0.24,
+          v: Math.floor(rand() * VARIANTS),
+          dir: rand() < 0.5 ? -1 : 1,
+          t: 0, target: 0, hold: 0, delay: 0, locked: false
+        });
+      }
+    }
+    for (var i = beans.length - 1; i > 0; i--) { var j = Math.floor(rand() * (i + 1)); var tmp = beans[i]; beans[i] = beans[j]; beans[j] = tmp; }
+  }
+
+  /* beans that sit under words or the menu board never turn */
+  var LOCK_SEL = ".menu-head h1, .menu-head .role, .menu-head .menu-intro, .menu-head .label, .menu-quick .btn, .theme-switch, .menu-foot, .board-card";
+  var lockRects = [];
+  function measureLocks() {
+    lockRects = [];
+    var base = canvas.getBoundingClientRect();
+    view.querySelectorAll(LOCK_SEL).forEach(function (el) {
+      var rects;
+      if (el.matches(".board-card, .btn, .theme-switch")) rects = [el.getBoundingClientRect()];
+      else { var rg = document.createRange(); rg.selectNodeContents(el); rects = rg.getClientRects(); }
+      for (var i = 0; i < rects.length; i++) {
+        var r = rects[i];
+        if (r.width < 1) continue;
+        lockRects.push({ x0: r.left - base.left - 6, y0: r.top - base.top - 6, x1: r.right - base.left + 6, y1: r.bottom - base.top + 6 });
+      }
+    });
+    for (var b = 0; b < beans.length; b++) {
+      var bn = beans[b]; bn.locked = false;
+      for (var k = 0; k < lockRects.length; k++) {
+        var q = lockRects[k];
+        if (bn.x > q.x0 && bn.x < q.x1 && bn.y > q.y0 && bn.y < q.y1) { bn.locked = true; break; }
+      }
+    }
+  }
+  function overText(x, y) {
+    for (var k = 0; k < lockRects.length; k++) {
+      var q = lockRects[k];
+      if (x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1) return true;
+    }
+    return false;
+  }
+
+  function drawBean(b) {
+    var p = ease(b.t), lift = Math.sin(p * Math.PI);
+    var f = Math.round(p * (FRAMES - 1));
+    var size = (CELL / BEAN) * L * b.s * (1 + lift * 0.07) * dpr;
+    ctx.save();
+    ctx.translate(b.x * dpr, (b.y - lift * 2) * dpr);
+    ctx.rotate(b.a);
+    if (b.dir < 0) ctx.scale(1, -1);
+    ctx.drawImage(atlas, f * CELL, b.v * CELL, CELL, CELL, -size / 2, -size / 2, size, size);
+    ctx.restore();
+  }
+
+  function paint(x0, y0, x1, y1) {
+    if (!ready) return;
+    var pad = L * 0.8;
+    ctx.save();
+    if (x0 !== undefined) {
+      var X0 = Math.floor(x0 * dpr), Y0 = Math.floor(y0 * dpr);
+      ctx.beginPath(); ctx.rect(X0, Y0, Math.ceil(x1 * dpr) - X0, Math.ceil(y1 * dpr) - Y0); ctx.clip();
+    } else { x0 = -1e9; y0 = -1e9; x1 = 1e9; y1 = 1e9; }
+    ctx.fillStyle = BG; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (var i = 0; i < beans.length; i++) {
+      var b = beans[i];
+      if (b.x + pad < x0 || b.x - pad > x1 || b.y + pad < y0 || b.y - pad > y1) continue;
+      drawBean(b);
+    }
+    ctx.restore();
+  }
+
+  function resize() {
+    var r = canvas.getBoundingClientRect();
+    var nw = Math.round(r.width), nh = Math.round(r.height);
+    var nd = Math.min(2, window.devicePixelRatio || 1);
+    if (nw === cw && nh === ch && nd === dpr && beans.length) { measureLocks(); return; }
+    cw = nw; ch = nh; dpr = nd;
+    L = cw < 640 ? 38 : 50;
+    canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
+    layout(); measureLocks(); paint();
+  }
+
+  /* ---------- interaction ---------- */
+  var active = [], raf = 0, last = 0;
+  var HOLD = 1600, TURN = 560, BACK = 950, RADIUS = 44;
+
+  function touchBeans(px, py) {
+    if (overText(px, py)) return;
+    var now = performance.now();
+    for (var i = 0; i < beans.length; i++) {
+      var b = beans[i];
+      if (b.locked) continue;
+      var dx = b.x - px, dy = b.y - py;
+      if (dx > RADIUS || dx < -RADIUS || dy > RADIUS || dy < -RADIUS) continue;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d > RADIUS) continue;
+      b.hold = now + HOLD + Math.random() * 700;
+      if (b.target !== 1) {
+        b.target = 1;
+        b.delay = now + d * 2.4 + Math.random() * 50; /* nearer beans turn first */
+        if (active.indexOf(b) < 0) active.push(b);
+      }
+    }
+    if (!raf && active.length) { last = now; raf = requestAnimationFrame(tick); }
+  }
+
+  function tick(now) {
+    var dt = Math.min(48, now - last); last = now;
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, keep = [];
+    for (var i = 0; i < active.length; i++) {
+      var b = active[i];
+      if (b.target === 1 && now > b.hold) b.target = 0;
+      if (now >= b.delay) b.t = b.target === 1 ? Math.min(1, b.t + dt / TURN) : Math.max(0, b.t - dt / BACK);
+      x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x); y1 = Math.max(y1, b.y);
+      if (!(b.target === 0 && b.t === 0)) keep.push(b);
+    }
+    if (active.length) paint(x0 - L, y0 - L, x1 + L, y1 + L);
+    active = keep;
+    raf = active.length ? requestAnimationFrame(tick) : 0;
+  }
+
+  function fromPoint(clientX, clientY) {
+    var r = canvas.getBoundingClientRect();
+    touchBeans(clientX - r.left, clientY - r.top);
+  }
+
+  function start() {
+    resize();
+    if ("ResizeObserver" in window) new ResizeObserver(resize).observe(view);
+    else window.addEventListener("resize", resize);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(measureLocks);
+    window.addEventListener("load", measureLocks);
+    if (reduce.matches) return; /* a still wall, nothing moves */
+    view.addEventListener("pointermove", function (e) { if (e.pointerType === "mouse" || e.pointerType === "pen") fromPoint(e.clientX, e.clientY); });
+    view.addEventListener("touchstart", function (e) { var t = e.touches[0]; fromPoint(t.clientX, t.clientY); }, { passive: true });
+    view.addEventListener("touchmove", function (e) { var t = e.touches[0]; fromPoint(t.clientX, t.clientY); }, { passive: true });
+  }
+
+  function go() { ready = true; if (cw) paint(); }
+  if (atlas.complete && atlas.naturalWidth) go(); else atlas.addEventListener("load", go);
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();
