@@ -676,3 +676,45 @@ html.brewing, html.brewing body { overflow: hidden; }
 .menu-view .menu-foot { color: var(--muted); }
 .menu-stage { position: relative; }
 .menu-stage .board-card { position: relative; z-index: 1; box-shadow: inset 0 0 0 1px var(--board-line), 0 30px 70px -10px rgba(4, 2, 1, .8), 0 0 0 1px rgba(4, 2, 1, .5); }
+
+/* =========================================================
+   Intro: "Fernando's virtual café". Contour lines run out from a heart around the name;
+   as you scroll, the letters hop onto the lines and ride them off screen, leaving the heart.
+   The colour runs from sage down to espresso, and beans gather until the menu's bean wall.
+   (drawn by assets/js/intro.js)
+   ========================================================= */
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.intro {
+  --intro-ink: #f2e6cf;
+  position: relative; overflow-x: clip; color: var(--intro-ink);
+  background: linear-gradient(180deg,
+    #74876a 0%, #7b8a68 14%, #7a7655 28%, #6a5137 42%, #4b2f1b 56%, #2f1a0d 70%, #1e0f07 84%, #160b05 100%);
+}
+.intro-run { height: 230vh; height: 230svh; }
+.intro-stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: grid; place-items: center; }
+.intro-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.intro-lines path { fill: none; stroke: var(--intro-ink); stroke-width: 1.3; stroke-linecap: round; opacity: .55; }
+.intro-lines circle { fill: var(--intro-ink); opacity: .9; }
+.intro-title { position: relative; margin: 0; display: flex; flex-direction: column; align-items: center; line-height: .9; font-family: "Anton", "Impact", "Arial Narrow", sans-serif; text-transform: uppercase; text-align: center; pointer-events: none; }
+.intro-big { font-size: var(--intro-big, 120px); letter-spacing: .01em; }
+.intro-small { font-size: calc(var(--intro-big, 120px) * .36); letter-spacing: .16em; margin-top: .25em; }
+.intro-title .ch { display: inline-block; will-change: transform; text-shadow: 0 2px 18px rgba(40, 22, 10, .25); }
+.intro-hint {
+  position: absolute; left: 50%; bottom: max(22px, 4vh); transform: translateX(-50%);
+  font-family: var(--f-mono); font-size: .72rem; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--intro-ink); text-decoration: none; opacity: .85; padding: 8px 12px; transition: opacity .3s;
+}
+.intro-hint span { display: inline-block; animation: intro-nudge 1.8s ease-in-out infinite; }
+@keyframes intro-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
+.intro-beans { position: relative; height: 110vh; height: 110svh; margin-top: -10vh; pointer-events: none; }
+/* the same shade the menu's bean wall wears at its top edge, so the two meet without a seam */
+.intro-beans::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(100deg, rgba(14, 6, 2, .5), rgba(14, 6, 2, .12) 70%), linear-gradient(0deg, rgba(14, 6, 2, .3), rgba(14, 6, 2, .3));
+  -webkit-mask-image: linear-gradient(180deg, transparent 35%, #000 100%); mask-image: linear-gradient(180deg, transparent 35%, #000 100%); }
+.intro-beans canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; filter: brightness(.68) saturate(.8) contrast(1.06); }
+.intro[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .intro-run { height: 100vh; height: 100svh; }
+  .intro-beans { margin-top: 0; }
+  .intro-hint span { animation: none; }
+}
