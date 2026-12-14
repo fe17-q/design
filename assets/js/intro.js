@@ -39,7 +39,7 @@
   }
 
   var W = 0, H = 0, lines = [], drawn = false, F = 100, hc = { x: 0, y: 0 };
-  var R = 1, S = 1, STEP = 5, twist = 0, live = false;
+  var R = 1, S = 1, STEP = 6, twist = 0, live = false;
 
   /* every line follows one smooth flow outward from its tip, swirling and waving like a contour.
      Because they all follow the same flow, neighbouring lines never cross. Scrolling slowly
@@ -135,7 +135,7 @@
       /* once drawn in, the lines are free to move with the scroll */
       setTimeout(function () {
         lines.forEach(function (ln) { ln.path.style.strokeDasharray = ""; ln.path.style.strokeDashoffset = ""; ln.path.style.transition = ""; });
-        live = true; update();
+        live = true; if (shown >= 0) render(shown);
       }, 2400);
     } else live = !reduce;
     drawn = true;
@@ -178,20 +178,35 @@
       return { x: l.cx + (ln.tip.x - l.cx) * f, y: l.cy + (ln.tip.y - l.cy) * f, a: Math.atan2(ln.tip.y - l.cy, ln.tip.x - l.cx) };
     }
     d -= lead;
-    var i = Math.min(ln.pts.length - 2, Math.floor(d / 5)), p = ln.pts[i], q = ln.pts[i + 1], g = clamp((d - ln.cum[i]) / 5, 0, 1);
+    var i = Math.min(ln.pts.length - 2, Math.floor(d / STEP)), p = ln.pts[i], q = ln.pts[i + 1], g = clamp((d - ln.cum[i]) / STEP, 0, 1);
     return { x: p.x + (q.x - p.x) * g, y: p.y + (q.y - p.y) * g, a: Math.atan2(q.y - p.y, q.x - p.x) };
   }
 
   var HOP = 0.2, DUR = 0.56, OUTER = 1.3;
+  /* Scrolling sets where the animation should be; it then glides there, so wheel steps and
+     trackpad flicks turn into one smooth motion instead of jumps. */
+  var shown = -1, gliding = 0, lastT = 0;
+  function target() {
+    var rr = run.getBoundingClientRect(), span = rr.height - H;
+    return reduce || span <= 0 ? 0 : clamp(-rr.top / span, 0, 1);
+  }
   function update() {
     if (intro.hidden || !lines.length) return;
-    var rr = run.getBoundingClientRect();
-    var span = rr.height - H;
-    var p = span > 0 ? clamp(-rr.top / span, 0, 1) : 0;
-    if (reduce) p = 0;
+    if (shown < 0 || reduce) { shown = target(); render(shown); return; }
+    if (!gliding) { lastT = performance.now(); gliding = requestAnimationFrame(glide); }
+  }
+  function glide(now) {
+    var dt = Math.min(64, now - lastT); lastT = now;
+    var goal = target(), k = 1 - Math.pow(1 - 0.16, dt / 16.7);
+    shown += (goal - shown) * k;
+    if (Math.abs(goal - shown) < 0.0006) shown = goal;
+    render(shown);
+    gliding = shown === goal ? 0 : requestAnimationFrame(glide);
+  }
+  function render(p) {
     hint.style.opacity = clamp(1 - p * 6, 0, 1) * 0.85;
     svg.style.opacity = (0.85 + p * 0.3).toFixed(3);
-    if (live && Math.abs(p - twist) > 0.001) {
+    if (live && Math.abs(p - twist) > 0.0015) {
       twist = p;
       lines.forEach(function (ln) { trace(ln); ln.path.setAttribute("d", pathD(ln)); });
     }
@@ -218,7 +233,7 @@
 
   /* ---------- beans: a few already on the first screen, gathering into the menu's bean wall ---------- */
   var canvas = intro.querySelector(".intro-bg"), ctx = canvas.getContext("2d");
-  var atlas = new Image(); atlas.src = "assets/img/beans.webp";
+  var atlas = new Image(); atlas.src = "assets/img/beans.webp?v=2";
   var CW = 160, CH = 136, BEAN = 116, VARIANTS = 32;
   var bw = 0, bh = 0;
   function paintBeans() {
@@ -262,7 +277,7 @@
   });
 
   var queued = false;
-  function onScroll() { if (queued) return; queued = true; requestAnimationFrame(function () { queued = false; update(); }); }
+  function onScroll() { update(); }
   function onResize() { build(); paintBeans(); }
   function start() {
     build();

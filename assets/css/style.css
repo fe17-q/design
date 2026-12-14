@@ -655,7 +655,7 @@ html.brewing, html.brewing body { overflow: hidden; }
   --ink: #f6ead8; --muted: #dccab4; --line: rgba(246, 234, 216, .38); --paper: #1a0d06; --crema: #e7ad66;
   color: var(--ink);
 }
-.bean-wall { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; display: block; filter: brightness(.68) saturate(.8) contrast(1.06); }
+.bean-wall { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; display: block; }
 .bean-scrim {
   position: absolute; inset: 0; z-index: -1; pointer-events: none;
   /* the shading starts clear at the top edge, so the beans run on from the intro without a seam */
@@ -695,7 +695,7 @@ html.brewing, html.brewing body { overflow: hidden; }
 }
 /* the beans run 48px past the intro and fade out over the menu's own beans, so there's no cut line */
 .intro-bg { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% + 48px); display: block;
-  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 48px), transparent); pointer-events: none; filter: brightness(.68) saturate(.8) contrast(1.06); }
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 48px), transparent); pointer-events: none; }
 .intro-run { position: relative; height: 175vh; height: 175svh; }
 .intro-stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: grid; place-items: center; }
 .intro-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible;
