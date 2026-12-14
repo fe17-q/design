@@ -503,6 +503,29 @@
     return li;
   }
 
+  /* the big name on the menu hops letter by letter, in a wave that never stops */
+  (function () {
+    var name = document.querySelector(".menu-view .menu-name");
+    if (!name) return;
+    name.setAttribute("aria-label", name.textContent.replace(/\s+/g, " ").trim());
+    var i = 0;
+    (function wrap(node) {
+      Array.prototype.slice.call(node.childNodes).forEach(function (n) {
+        if (n.nodeType === 1) { wrap(n); return; }
+        if (n.nodeType !== 3) return;
+        var frag = document.createDocumentFragment();
+        n.textContent.split("").forEach(function (c) {
+          if (c === " ") { frag.appendChild(document.createTextNode(" ")); return; }
+          var s = document.createElement("span");
+          s.className = "hop"; s.textContent = c; s.setAttribute("aria-hidden", "true");
+          s.style.animationDelay = (i++ * 0.1).toFixed(2) + "s";
+          frag.appendChild(s);
+        });
+        n.parentNode.replaceChild(frag, n);
+      });
+    })(name);
+  })();
+
   var introEl = document.getElementById("intro"), firstRoute = true;
   function showMenu() {
     if (!menuView) return;
