@@ -1,6 +1,6 @@
 /* Intro: "Fernando's virtual café".
-   Contour lines run out from a heart drawn around the name. As you scroll, each letter
-   hops, jumps onto one of the lines and rides it off screen, until only the heart made by
+   Contour lines run out from a coffee flower drawn around the name. As you scroll, each letter
+   hops, jumps onto one of the lines and rides it off screen, until only the flower made by
    the tips of the lines is left. Below it, beans gather until they become the menu's bean wall. */
 (function () {
   var intro = document.getElementById("intro");
@@ -35,10 +35,20 @@
     }
   });
 
-  /* the classic heart curve, y pointing up; spans x -16..16, y -17..12 */
-  function heart(t) {
-    var st = Math.sin(t);
-    return { x: 16 * st * st * st, y: 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t) };
+  /* El Salvador's coffee flower: eight long, slightly pointed petals around a small centre.
+     Radius 16 at a petal tip, y pointing up. Each petal is a little longer or shorter and
+     turned a touch, so it reads as a real flower rather than a perfect star. */
+  var PETALS = 8, petalLen = [1, 0.93, 0.98, 0.9, 1, 0.94, 0.97, 0.91], petalTurn = [0, 0.05, -0.04, 0.06, -0.02, 0.04, -0.05, 0.03];
+  function flower(t) {
+    var a = t + 0.14, step = Math.PI * 2 / PETALS;
+    var k = Math.round(a / step), c = k * step + petalTurn[((k % PETALS) + PETALS) % PETALS];
+    var kk = ((k % PETALS) + PETALS) % PETALS;
+    var d = a - c, half = step / 2;
+    /* also weigh the neighbouring petal, so the outline stays continuous across the gap */
+    var u = clamp(Math.abs(d) / half, 0, 1);
+    var f = 1 - 0.3 * u - 0.7 * Math.pow(u, 2.6);   /* wide, gently pointed petals that pinch in at the gaps */
+    var r = 16 * (0.26 + 0.74 * f * petalLen[kk]);
+    return { x: r * Math.sin(t), y: r * Math.cos(t) };
   }
 
   var W = 0, H = 0, lines = [], drawn = false, F = 100, hc = { x: 0, y: 0 };
@@ -49,7 +59,7 @@
      winds the flow further, so the lines twist and drift as you go. */
   function flow(x, y) {
     var dx = x - hc.x, dy = y - hc.y, r = Math.hypot(dx, dy);
-    var ramp = clamp((r - 9 * S) / (12 * S), 0, 1); ramp *= ramp;
+    var ramp = clamp((r - 17 * S) / (16 * S), 0, 1); ramp *= ramp; /* straight out until past the petal tips, then swirl */
     return Math.atan2(dy, dx) + ((0.5 + 0.55 * twist) * r / R
       + 0.3 * Math.sin(x / (0.4 * R) - y / (0.55 * R) + 0.6 + 2.4 * twist)
       + 0.07 * Math.sin(x / (0.13 * R) + y / (0.17 * R) - 1.5 * twist)) * ramp;
@@ -73,30 +83,32 @@
     if (r.width === W && r.height === H && lines.length) { measureLetters(); update(); return; }
     W = r.width; H = r.height;
     var narrow = W < 640;
-    var HW = narrow ? W * 0.76 : Math.min(W * 0.58, H * 0.7 * 32 / 29);
-    var s = HW / 32;
-    hc = { x: W / 2, y: H * 0.49 };
-    function toScreen(p) { return { x: hc.x + s * p.x, y: hc.y - s * (p.y + 2.5) }; }
+    var HW = narrow ? W * 0.76 : Math.min(W * 0.58, H * 0.7 * 32 / 29);   /* sets the size of the name */
+    var D = narrow ? W * 0.98 : Math.min(H * 0.82, HW * 1.3);                  /* the flower, tip to tip */
+    var s = D / 32;
+    hc = { x: W / 2, y: H * 0.5 };
+    function toScreen(p) { return { x: hc.x + s * p.x, y: hc.y - s * p.y }; }
 
-    /* size the name so it sits inside the heart, then lift it into the wide upper part */
+    /* size the name, centred in the flower */
     var big = title.querySelector(".intro-big");
     title.style.setProperty("--intro-big", "100px");
     var w100 = big.getBoundingClientRect().width || 400;
     F = 100 * HW * (narrow ? 1.12 : 0.98) / w100;
     title.style.setProperty("--intro-big", F.toFixed(1) + "px");
-    title.style.transform = "translateY(" + (-s * 3.2 + (hc.y - H / 2)).toFixed(1) + "px)";
+    title.style.transform = "";
 
-    /* tips spaced evenly along the heart */
-    var N = narrow ? 36 : 54, dense = [], len = [0];
-    for (var i = 0; i <= 900; i++) dense.push(toScreen(heart(i / 900 * Math.PI * 2)));
-    for (i = 1; i < dense.length; i++) len.push(len[i - 1] + Math.hypot(dense[i].x - dense[i - 1].x, dense[i].y - dense[i - 1].y));
+    /* tips spaced evenly along the flower's outline */
+    var N = narrow ? 56 : 80, dense = [], len = [0];
+    for (var i = 0; i <= 1600; i++) dense.push(toScreen(flower(i / 1600 * Math.PI * 2)));
+    /* space tips mostly by angle, partly by outline length: the petals stay clear, the field stays even */
+    for (i = 1; i < dense.length; i++) len.push(len[i - 1] + 0.35 * Math.hypot(dense[i].x - dense[i - 1].x, dense[i].y - dense[i - 1].y) / s + 0.65 * 16 * (Math.PI * 2 / 1600));
     var total = len[len.length - 1], tips = [], j = 0;
     for (var k = 0; k < N; k++) {
       var want = (k + 0.5) / N * total;
       while (len[j + 1] < want) j++;
       var f = (want - len[j]) / (len[j + 1] - len[j]);
       tips.push({ x: dense[j].x + (dense[j + 1].x - dense[j].x) * f, y: dense[j].y + (dense[j + 1].y - dense[j].y) * f, inner: true });
-      /* a second line between each pair, starting further out: their tips draw a bigger heart */
+      /* a second line between each pair, starting further out: their tips draw a bigger flower */
       var g = (k + 1) / N * total, jj = 0;
       while (len[jj + 1] < g && jj < len.length - 2) jj++;
       var ff = (g - len[jj]) / (len[jj + 1] - len[jj]);
@@ -148,7 +160,7 @@
     update();
   }
 
-  /* "Fernando's" rides the lines off the top of the heart, "virtual café" the bottom, left to right */
+  /* "Fernando's" rides the lines off the top of the flower, "virtual café" the bottom, left to right */
   function assign() {
     var upper = [], lower = [];
     lines.forEach(function (ln) { if (ln.tip.inner) (ln.th < 0 ? upper : lower).push(ln); });
@@ -185,7 +197,7 @@
     return { x: p.x + (q.x - p.x) * g, y: p.y + (q.y - p.y) * g, a: Math.atan2(q.y - p.y, q.x - p.x) };
   }
 
-  var HOP = 0.2, DUR = 0.56, OUTER = 1.3;
+  var HOP = 0.2, DUR = 0.56, OUTER = 1.2;
   /* Scrolling sets where the animation should be; it then glides there, so wheel steps and
      trackpad flicks turn into one smooth motion instead of jumps. */
   var shown = -1, gliding = 0, lastT = 0;
