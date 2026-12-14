@@ -739,3 +739,16 @@ html.brewing, html.brewing body { overflow: hidden; }
   .menu-view .menu-name span { display: block; }
   .menu-view .menu-head { width: auto; }
 }
+
+/* intro letters hop gently in place, one after another, like a wave */
+.intro-title .ch-in { display: inline-block; animation: intro-wave 3.4s cubic-bezier(.3, .7, .4, 1) infinite; }
+@keyframes intro-wave {
+  0% { transform: translateY(0); }
+  5% { transform: translateY(-.075em); }
+  11% { transform: translateY(0); }
+  100% { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) { .intro-title .ch-in { animation: none; } }
+/* the menu name gets the same raised, 3D look as the intro letters */
+.menu-view .menu-head .menu-name { text-shadow: 0 4px 0 rgba(58, 30, 12, .55), 0 8px 26px rgba(10, 4, 1, .65), 0 0 40px rgba(8, 3, 1, .45); }
+.menu-view .menu-name span { text-shadow: 0 4px 0 rgba(90, 44, 12, .7), 0 8px 26px rgba(10, 4, 1, .65), 0 0 40px rgba(8, 3, 1, .45); }

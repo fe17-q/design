@@ -25,8 +25,11 @@
     for (var i = 0; i < text.length; i++) {
       var c = text.charAt(i);
       if (c === " ") { el.appendChild(document.createTextNode(" ")); continue; }
-      var s = document.createElement("span");
-      s.className = "ch"; s.textContent = c;
+      var s = document.createElement("span"), inner = document.createElement("span");
+      s.className = "ch"; inner.className = "ch-in"; inner.textContent = c;
+      /* the idle wave: letters at the same place in both words hop together, left to right */
+      inner.style.animationDelay = (letters.filter(function (l) { return l.row === row; }).length * 0.09).toFixed(2) + "s";
+      s.appendChild(inner);
       el.appendChild(s);
       letters.push({ el: s, row: row });
     }
