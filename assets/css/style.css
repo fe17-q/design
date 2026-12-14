@@ -658,16 +658,19 @@ html.brewing, html.brewing body { overflow: hidden; }
 .bean-wall { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; display: block; filter: brightness(.68) saturate(.8) contrast(1.06); }
 .bean-scrim {
   position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  /* the shading starts clear at the top edge, so the beans run on from the intro without a seam */
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 45vh); mask-image: linear-gradient(180deg, transparent 0, #000 45vh);
   background:
     radial-gradient(ellipse 120% 80% at 50% 50%, transparent 45%, rgba(10, 4, 1, .5)),
     linear-gradient(100deg, rgba(14, 6, 2, .5), rgba(14, 6, 2, .12) 70%),
     linear-gradient(180deg, rgba(14, 6, 2, .3), transparent 50%);
 }
 /* fine film grain ties the photographed beans together into one picture */
-.bean-scrim::after {
-  content: ""; position: absolute; inset: 0; opacity: .22; mix-blend-mode: overlay;
+.menu-view::after, .intro::after {
+  content: ""; position: absolute; inset: 0; opacity: .22; mix-blend-mode: overlay; pointer-events: none; z-index: 3;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.2 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
+.menu-view::after { z-index: -1; } /* in the menu the grain stays under the board and text */
 .menu-wrap { position: relative; }
 .menu-head h1, .menu-head .role, .menu-head .menu-intro, .menu-head .label, .menu-foot {
   text-shadow: 0 1px 2px rgba(8, 3, 1, .8), 0 0 18px rgba(8, 3, 1, .7), 0 0 40px rgba(8, 3, 1, .5);
@@ -686,11 +689,13 @@ html.brewing, html.brewing body { overflow: hidden; }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 .intro {
   --intro-ink: #fff0d4;
-  position: relative; overflow-x: clip; color: var(--intro-ink);
+  position: relative; z-index: 1; overflow-x: clip; isolation: isolate; color: var(--intro-ink);
   background: linear-gradient(180deg,
     #6f9a5f 0%, #7ba066 10%, #84915a 21%, #7a5a33 32%, #57331a 43%, #36190a 56%, #210e05 72%, #160b05 90%);
 }
-.intro-bg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; filter: brightness(.68) saturate(.8) contrast(1.06); }
+/* the beans run 48px past the intro and fade out over the menu's own beans, so there's no cut line */
+.intro-bg { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% + 48px); display: block;
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 48px), transparent); pointer-events: none; filter: brightness(.68) saturate(.8) contrast(1.06); }
 .intro-run { position: relative; height: 175vh; height: 175svh; }
 .intro-stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: grid; place-items: center; }
 .intro-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible;
@@ -710,10 +715,6 @@ html.brewing, html.brewing body { overflow: hidden; }
 .intro-hint span { display: inline-block; animation: intro-nudge 1.8s ease-in-out infinite; }
 @keyframes intro-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
 .intro-beans { position: relative; height: 45vh; height: 45svh; pointer-events: none; }
-/* the same shade the menu's bean wall wears at its top edge, so the two meet without a seam */
-.intro-beans::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(100deg, rgba(14, 6, 2, .5), rgba(14, 6, 2, .12) 70%), linear-gradient(0deg, rgba(14, 6, 2, .12), rgba(14, 6, 2, .12));
-  -webkit-mask-image: linear-gradient(180deg, transparent 35%, #000 100%); mask-image: linear-gradient(180deg, transparent 35%, #000 100%); }
 .intro[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .intro-run { height: 100vh; height: 100svh; }
