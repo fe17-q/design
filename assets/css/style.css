@@ -731,7 +731,8 @@ html.brewing, html.brewing body { overflow: hidden; }
   font-variation-settings: "opsz" 96, "wdth" 75; font-size: min(15vw, 250px); line-height: .86; letter-spacing: -.015em;
   white-space: nowrap; margin-bottom: 2px;
 }
-.menu-view .menu-name span { font-style: normal; font-weight: 800; color: var(--crema); }
+.menu-view .menu-name span { font-style: normal; font-weight: 800; color: inherit; text-shadow: inherit; }
+.menu-view .menu-name .last { color: var(--crema); }
 .menu-view .menu-head .role, .menu-view .menu-head .menu-intro { contain: inline-size; width: 100%; max-width: none; text-wrap: balance; }
 .menu-view .menu-quick { justify-content: center; }
 @media (max-width: 560px) {
@@ -740,15 +741,18 @@ html.brewing, html.brewing body { overflow: hidden; }
   .menu-view .menu-head { width: auto; }
 }
 
-/* intro letters hop gently in place, one after another, like a wave */
-.intro-title .ch-in { display: inline-block; animation: intro-wave 3.4s cubic-bezier(.3, .7, .4, 1) infinite; }
-@keyframes intro-wave {
+/* letters hop gently in place, one after another, in a wave that loops without a pause.
+   Each letter waits 0.12s (intro) or 0.1s (menu name) after the one before; the loop is as long
+   as the whole wave, so the next wave starts as the last letter lands. */
+.intro-title .ch-in { display: inline-block; animation: letter-hop 1.44s cubic-bezier(.3, .7, .4, 1) infinite; }
+.menu-view .menu-name .hop { display: inline-block; animation: letter-hop 1.5s cubic-bezier(.3, .7, .4, 1) infinite; }
+@keyframes letter-hop {
   0% { transform: translateY(0); }
-  5% { transform: translateY(-.075em); }
-  11% { transform: translateY(0); }
+  13% { transform: translateY(-.07em); }
+  27% { transform: translateY(0); }
   100% { transform: translateY(0); }
 }
-@media (prefers-reduced-motion: reduce) { .intro-title .ch-in { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .intro-title .ch-in, .menu-view .menu-name .hop { animation: none; } }
 /* the menu name gets the same raised, 3D look as the intro letters */
 .menu-view .menu-head .menu-name { text-shadow: 0 4px 0 rgba(58, 30, 12, .55), 0 8px 26px rgba(10, 4, 1, .65), 0 0 40px rgba(8, 3, 1, .45); }
-.menu-view .menu-name span { text-shadow: 0 4px 0 rgba(90, 44, 12, .7), 0 8px 26px rgba(10, 4, 1, .65), 0 0 40px rgba(8, 3, 1, .45); }
+.menu-view .menu-name .last { text-shadow: 0 4px 0 rgba(90, 44, 12, .7), 0 8px 26px rgba(10, 4, 1, .65), 0 0 40px rgba(8, 3, 1, .45); }
