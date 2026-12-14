@@ -720,3 +720,22 @@ html.brewing, html.brewing body { overflow: hidden; }
   .intro-run { height: 100vh; height: 100svh; }
   .intro-hint span { animation: none; }
 }
+
+/* =========================================================
+   Menu heading: the name, big and centered in the intro's typeface, wider than the menu board.
+   The welcome lines wrap to the name's width.
+   ========================================================= */
+.menu-view .menu-head { align-self: center; width: max-content; max-width: calc(100vw - 32px); align-items: center; text-align: center; gap: 16px; }
+.menu-view .menu-name {
+  font-family: "Bricolage Grotesque", "Arial Narrow", sans-serif; font-weight: 800; font-stretch: 75%;
+  font-variation-settings: "opsz" 96, "wdth" 75; font-size: min(15vw, 250px); line-height: .86; letter-spacing: -.015em;
+  white-space: nowrap; margin-bottom: 2px;
+}
+.menu-view .menu-name span { font-style: normal; font-weight: 800; color: var(--crema); }
+.menu-view .menu-head .role, .menu-view .menu-head .menu-intro { contain: inline-size; width: 100%; max-width: none; text-wrap: balance; }
+.menu-view .menu-quick { justify-content: center; }
+@media (max-width: 560px) {
+  .menu-view .menu-name { white-space: normal; font-size: 30vw; line-height: .84; }
+  .menu-view .menu-name span { display: block; }
+  .menu-view .menu-head { width: auto; }
+}
