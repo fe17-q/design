@@ -503,19 +503,25 @@
     return li;
   }
 
+  var introEl = document.getElementById("intro"), firstRoute = true;
   function showMenu() {
     if (!menuView) return;
     orderView.hidden = true;
     menuView.hidden = false;
+    if (introEl) introEl.hidden = false;
     document.title = "Fernando Quijada";
     closePops();
-    window.scrollTo(0, 0);
+    /* the intro greets a fresh visit; coming back from a drink lands on the menu itself */
+    window.scrollTo({ top: firstRoute || !introEl ? 0 : menuView.offsetTop, left: 0, behavior: "instant" });
+    firstRoute = false;
   }
 
   function showOrder(key) {
     var all = key === "all";
     var d = DRINKS[key];
     menuView.hidden = true;
+    if (introEl) introEl.hidden = true;
+    firstRoute = false;
     orderView.hidden = false;
     orderView.classList.toggle("single", !all);
     orderView.querySelectorAll("[data-pane]").forEach(function (p) {

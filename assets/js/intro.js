@@ -1,0 +1,251 @@
+/* Intro: "Fernando's virtual café".
+   Contour lines run out from a heart drawn around the name. As you scroll, each letter
+   hops, jumps onto one of the lines and rides it off screen, until only the heart made by
+   the tips of the lines is left. Below it, beans gather until they become the menu's bean wall. */
+(function () {
+  var intro = document.getElementById("intro");
+  if (!intro) return;
+  var run = intro.querySelector(".intro-run");
+  var stage = intro.querySelector(".intro-stage");
+  var svg = intro.querySelector(".intro-lines");
+  var title = intro.querySelector(".intro-title");
+  var hint = intro.querySelector(".intro-hint");
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var NS = "http://www.w3.org/2000/svg";
+
+  var seed = 11;
+  function rand() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+  /* split both words into letters */
+  var letters = [];
+  ["intro-big", "intro-small"].forEach(function (cls, row) {
+    var el = title.querySelector("." + cls), text = el.textContent;
+    el.textContent = "";
+    for (var i = 0; i < text.length; i++) {
+      var c = text.charAt(i);
+      if (c === " ") { el.appendChild(document.createTextNode(" ")); continue; }
+      var s = document.createElement("span");
+      s.className = "ch"; s.textContent = c;
+      el.appendChild(s);
+      letters.push({ el: s, row: row });
+    }
+  });
+
+  /* the classic heart curve, y pointing up; spans x -16..16, y -17..12 */
+  function heart(t) {
+    var st = Math.sin(t);
+    return { x: 16 * st * st * st, y: 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t) };
+  }
+
+  var W = 0, H = 0, lines = [], drawn = false, F = 100, hc = { x: 0, y: 0 };
+
+  function build() {
+    var r = stage.getBoundingClientRect();
+    if (!r.width || !r.height) return; /* hidden while a drink is open */
+    if (r.width === W && r.height === H && lines.length) { measureLetters(); update(); return; }
+    W = r.width; H = r.height;
+    var narrow = W < 640;
+    var HW = narrow ? W * 0.9 : Math.min(W * 0.5, H * 0.72 * 32 / 29);
+    var s = HW / 32;
+    hc = { x: W / 2, y: H * 0.49 };
+    function toScreen(p) { return { x: hc.x + s * p.x, y: hc.y - s * (p.y + 2.5) }; }
+
+    /* size the name so it sits inside the heart, then lift it into the wide upper part */
+    var big = title.querySelector(".intro-big");
+    title.style.setProperty("--intro-big", "100px");
+    var w100 = big.getBoundingClientRect().width || 400;
+    F = 100 * HW * (narrow ? 0.7 : 0.72) / w100;
+    title.style.setProperty("--intro-big", F.toFixed(1) + "px");
+    title.style.transform = "translateY(" + (-s * 3.2 + (hc.y - H / 2)).toFixed(1) + "px)";
+
+    /* tips spaced evenly along the heart */
+    var N = narrow ? 52 : 76, dense = [], len = [0];
+    for (var i = 0; i <= 900; i++) dense.push(toScreen(heart(i / 900 * Math.PI * 2)));
+    for (i = 1; i < dense.length; i++) len.push(len[i - 1] + Math.hypot(dense[i].x - dense[i - 1].x, dense[i].y - dense[i - 1].y));
+    var total = len[len.length - 1], tips = [], j = 0;
+    for (var k = 0; k < N; k++) {
+      var want = (k + 0.5) / N * total;
+      while (len[j + 1] < want) j++;
+      var f = (want - len[j]) / (len[j + 1] - len[j]);
+      tips.push({ x: dense[j].x + (dense[j + 1].x - dense[j].x) * f, y: dense[j].y + (dense[j + 1].y - dense[j].y) * f });
+    }
+
+    /* each line follows one smooth flow outward from its tip, swirling and waving like a contour.
+       Because every line follows the same flow, neighbouring lines never cross. */
+    var R = Math.max(W, H) * 0.55, step = 5;
+    function flow(x, y) {
+      var dx = x - hc.x, dy = y - hc.y, r = Math.hypot(dx, dy);
+      var ramp = clamp((r - 9 * s) / (12 * s), 0, 1); ramp *= ramp;
+      return Math.atan2(dy, dx) + (0.5 * r / R + 0.3 * Math.sin(x / (0.4 * R) - y / (0.55 * R) + 0.6) + 0.07 * Math.sin(x / (0.13 * R) + y / (0.17 * R))) * ramp;
+    }
+    lines = tips.map(function (tip) {
+      var th = Math.atan2(tip.y - hc.y, tip.x - hc.x);
+      var pts = [{ x: tip.x, y: tip.y }], x = tip.x, y = tip.y, d = 0;
+      while (d < R * 4 && x > -80 && x < W + 80 && y > -80 && y < H + 80) {
+        var a = flow(x, y), mx = x + Math.cos(a) * step / 2, my = y + Math.sin(a) * step / 2, a2 = flow(mx, my);
+        x += Math.cos(a2) * step; y += Math.sin(a2) * step; d += step;
+        pts.push({ x: x, y: y });
+      }
+      var cum = [0];
+      for (var m = 1; m < pts.length; m++) cum.push(cum[m - 1] + step);
+      return { tip: tip, th: th, pts: pts, cum: cum, len: d };
+    });
+
+    svg.setAttribute("viewBox", "0 0 " + W.toFixed(1) + " " + H.toFixed(1));
+    svg.textContent = "";
+    lines.forEach(function (ln, i) {
+      var d = "M" + ln.pts.map(function (p) { return p.x.toFixed(1) + " " + p.y.toFixed(1); }).join("L");
+      var path = document.createElementNS(NS, "path");
+      path.setAttribute("d", d);
+      if (!drawn && !reduce) {
+        path.style.strokeDasharray = ln.len.toFixed(0);
+        path.style.strokeDashoffset = ln.len.toFixed(0);
+        path.style.transition = "stroke-dashoffset 1.6s cubic-bezier(.3,.6,.2,1) " + (0.15 + (i % 8) * 0.04 + rand() * 0.25).toFixed(2) + "s";
+      }
+      svg.appendChild(path);
+      ln.path = path;
+      var dot = document.createElementNS(NS, "circle");
+      dot.setAttribute("cx", ln.tip.x.toFixed(1)); dot.setAttribute("cy", ln.tip.y.toFixed(1)); dot.setAttribute("r", narrow ? "1.6" : "2");
+      if (!drawn && !reduce) { dot.style.opacity = "0"; dot.style.transition = "opacity .6s ease " + (0.2 + rand() * 0.5).toFixed(2) + "s"; }
+      svg.appendChild(dot);
+      ln.dot = dot;
+    });
+    if (!drawn && !reduce) {
+      requestAnimationFrame(function () { requestAnimationFrame(function () {
+        lines.forEach(function (ln) { ln.path.style.strokeDashoffset = "0"; ln.dot.style.opacity = ""; });
+      }); });
+    }
+    drawn = true;
+
+    assign();
+    measureLetters();
+    update();
+  }
+
+  /* "Fernando's" rides the lines off the top of the heart, "virtual café" the bottom, left to right */
+  function assign() {
+    var upper = [], lower = [];
+    lines.forEach(function (ln) { (ln.th < 0 ? upper : lower).push(ln); });
+    upper.sort(function (a, b) { return a.th - b.th; });       /* left, over the top, to right */
+    lower.sort(function (a, b) { return b.th - a.th; });       /* left, under the point, to right */
+    seed = 11;
+    [0, 1].forEach(function (row) {
+      var mine = letters.filter(function (l) { return l.row === row; }), pool = row ? lower : upper;
+      mine.forEach(function (l, i) {
+        l.line = pool[Math.min(pool.length - 1, Math.round((i + 0.5) * pool.length / mine.length - 0.5))];
+        l.start = rand() * 0.24 + row * 0.04;
+      });
+    });
+  }
+
+  function measureLetters() {
+    var base = stage.getBoundingClientRect();
+    letters.forEach(function (l) { l.el.style.transform = ""; });
+    letters.forEach(function (l) {
+      var r = l.el.getBoundingClientRect();
+      l.cx = r.left - base.left + r.width / 2; l.cy = r.top - base.top + r.height / 2;
+    });
+  }
+
+  /* point and direction at distance d along a letter's route: letter, then tip, then the line */
+  function along(l, d) {
+    var ln = l.line, lead = Math.hypot(ln.tip.x - l.cx, ln.tip.y - l.cy);
+    if (d <= lead) {
+      var f = lead ? d / lead : 1;
+      return { x: l.cx + (ln.tip.x - l.cx) * f, y: l.cy + (ln.tip.y - l.cy) * f, a: Math.atan2(ln.tip.y - l.cy, ln.tip.x - l.cx) };
+    }
+    d -= lead;
+    var i = Math.min(ln.pts.length - 2, Math.floor(d / 5)), p = ln.pts[i], q = ln.pts[i + 1], g = clamp((d - ln.cum[i]) / 5, 0, 1);
+    return { x: p.x + (q.x - p.x) * g, y: p.y + (q.y - p.y) * g, a: Math.atan2(q.y - p.y, q.x - p.x) };
+  }
+
+  var HOP = 0.2, DUR = 0.56;
+  function update() {
+    if (intro.hidden || !lines.length) return;
+    var rr = run.getBoundingClientRect();
+    var span = rr.height - H;
+    var p = span > 0 ? clamp(-rr.top / span, 0, 1) : 0;
+    if (reduce) p = 0;
+    hint.style.opacity = clamp(1 - p * 6, 0, 1) * 0.85;
+    svg.style.opacity = (0.85 + p * 0.3).toFixed(3);
+    letters.forEach(function (l) {
+      var u = clamp((p - l.start) / DUR, 0, 1);
+      if (u <= 0) { l.el.style.transform = ""; l.el.style.opacity = ""; return; }
+      if (u < HOP) {
+        var h = Math.sin(Math.PI * u / HOP) * F * 0.32;
+        l.el.style.transform = "translate(0," + (-h).toFixed(1) + "px) scale(" + (1 + h / F * 0.25).toFixed(3) + ")";
+        l.el.style.opacity = "";
+        return;
+      }
+      var v = (u - HOP) / (1 - HOP), ln = l.line;
+      var route = Math.hypot(ln.tip.x - l.cx, ln.tip.y - l.cy) + ln.len;
+      var at = along(l, Math.pow(v, 1.7) * route);
+      /* turn with the line, but never upside down */
+      var ang = at.a;
+      if (ang > Math.PI / 2) ang -= Math.PI; else if (ang < -Math.PI / 2) ang += Math.PI;
+      ang *= Math.min(1, v * 2.5);
+      l.el.style.transform = "translate(" + (at.x - l.cx).toFixed(1) + "px," + (at.y - l.cy).toFixed(1) + "px) rotate(" + (ang * 180 / Math.PI).toFixed(1) + "deg)";
+      l.el.style.opacity = u >= 1 ? "0" : "";
+    });
+  }
+
+  /* ---------- beans gathering at the bottom, in step with the menu's bean wall ---------- */
+  var bwrap = intro.querySelector(".intro-beans"), canvas = bwrap.querySelector("canvas"), ctx = canvas.getContext("2d");
+  var atlas = new Image(); atlas.src = "assets/img/beans.webp";
+  var CW = 160, CH = 136, BEAN = 116, VARIANTS = 32;
+  var bw = 0, bh = 0;
+  function paintBeans() {
+    if (!atlas.complete || !atlas.naturalWidth) return;
+    var r = bwrap.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (!r.width || (Math.round(r.width) === bw && Math.round(r.height) === bh)) return;
+    bw = Math.round(r.width); bh = Math.round(r.height);
+    canvas.width = Math.round(bw * dpr); canvas.height = Math.round(bh * dpr);
+    var L = bw < 640 ? 26 : 32, sx = L * 0.52, sy = L * 0.4;
+    seed = 5;
+    var beans = [];
+    for (var y = -1; y * sy < bh + L; y++) {
+      for (var x = -1; x * sx < bw + L; x++) {
+        var b = {
+          x: x * sx + (y % 2 ? sx / 2 : 0) + (rand() - 0.5) * sx * 0.8, y: y * sy + (rand() - 0.5) * sy * 0.9,
+          a: rand() * Math.PI * 2, s: 0.86 + rand() * 0.28, v: Math.floor(rand() * VARIANTS), keep: rand()
+        };
+        /* a few scattered beans at first, then more and more until the pile is full */
+        var q = clamp((b.y / bh - 0.02) / 0.94, 0, 1);
+        var want = q * q * (3 - 2 * q);
+        if (b.keep < Math.pow(want, 1.6)) beans.push(b);
+      }
+    }
+    for (var i = beans.length - 1; i > 0; i--) { var j = Math.floor(rand() * (i + 1)), t = beans[i]; beans[i] = beans[j]; beans[j] = t; }
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    beans.forEach(function (b) {
+      var k = (L / BEAN) * b.s * dpr, w = CW * k, h = CH * k, row = b.v * CH;
+      ctx.save(); ctx.translate(b.x * dpr, b.y * dpr); ctx.rotate(b.a);
+      ctx.drawImage(atlas, 0, row, CW, CH, -w / 2, -h / 2, w, h);
+      ctx.drawImage(atlas, CW, row, CW, CH, -w / 2, -h / 2, w, h);
+      ctx.restore();
+    });
+  }
+  if (atlas.complete) paintBeans(); else atlas.addEventListener("load", paintBeans);
+
+  /* "Scroll to order" glides down to the menu */
+  hint.addEventListener("click", function (e) {
+    e.preventDefault();
+    var menu = document.getElementById("view-menu");
+    window.scrollTo({ top: menu.getBoundingClientRect().top + window.scrollY, behavior: reduce ? "auto" : "smooth" });
+  });
+
+  var queued = false;
+  function onScroll() { if (queued) return; queued = true; requestAnimationFrame(function () { queued = false; update(); }); }
+  function onResize() { build(); paintBeans(); }
+  function start() {
+    build();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    if ("ResizeObserver" in window) new ResizeObserver(onResize).observe(stage);
+    else window.addEventListener("resize", onResize);
+  }
+  /* wait for the display font, so letters are measured at their real size */
+  if (document.fonts && document.fonts.load) {
+    document.fonts.load('100px "Anton"').then(start, start);
+  } else start();
+})();
