@@ -39,6 +39,30 @@
   }
 
   var W = 0, H = 0, lines = [], drawn = false, F = 100, hc = { x: 0, y: 0 };
+  var R = 1, S = 1, STEP = 5, twist = 0, live = false;
+
+  /* every line follows one smooth flow outward from its tip, swirling and waving like a contour.
+     Because they all follow the same flow, neighbouring lines never cross. Scrolling slowly
+     winds the flow further, so the lines twist and drift as you go. */
+  function flow(x, y) {
+    var dx = x - hc.x, dy = y - hc.y, r = Math.hypot(dx, dy);
+    var ramp = clamp((r - 9 * S) / (12 * S), 0, 1); ramp *= ramp;
+    return Math.atan2(dy, dx) + ((0.5 + 0.55 * twist) * r / R
+      + 0.3 * Math.sin(x / (0.4 * R) - y / (0.55 * R) + 0.6 + 2.4 * twist)
+      + 0.07 * Math.sin(x / (0.13 * R) + y / (0.17 * R) - 1.5 * twist)) * ramp;
+  }
+  function trace(ln) {
+    var x = ln.tip.x, y = ln.tip.y, d = 0, pts = [{ x: x, y: y }];
+    while (d < R * 4 && x > -80 && x < W + 80 && y > -80 && y < H + 80) {
+      var a = flow(x, y), a2 = flow(x + Math.cos(a) * STEP / 2, y + Math.sin(a) * STEP / 2);
+      x += Math.cos(a2) * STEP; y += Math.sin(a2) * STEP; d += STEP;
+      pts.push({ x: x, y: y });
+    }
+    var cum = [0];
+    for (var m = 1; m < pts.length; m++) cum.push(cum[m - 1] + STEP);
+    ln.pts = pts; ln.cum = cum; ln.len = d;
+  }
+  function pathD(ln) { return "M" + ln.pts.map(function (p) { return p.x.toFixed(1) + " " + p.y.toFixed(1); }).join("L"); }
 
   function build() {
     var r = stage.getBoundingClientRect();
@@ -46,7 +70,7 @@
     if (r.width === W && r.height === H && lines.length) { measureLetters(); update(); return; }
     W = r.width; H = r.height;
     var narrow = W < 640;
-    var HW = narrow ? W * 0.9 : Math.min(W * 0.5, H * 0.72 * 32 / 29);
+    var HW = narrow ? W * 0.72 : Math.min(W * 0.52, H * 0.66 * 32 / 29);
     var s = HW / 32;
     hc = { x: W / 2, y: H * 0.49 };
     function toScreen(p) { return { x: hc.x + s * p.x, y: hc.y - s * (p.y + 2.5) }; }
@@ -55,12 +79,12 @@
     var big = title.querySelector(".intro-big");
     title.style.setProperty("--intro-big", "100px");
     var w100 = big.getBoundingClientRect().width || 400;
-    F = 100 * HW * (narrow ? 0.7 : 0.72) / w100;
+    F = 100 * HW * (narrow ? 1.0 : 0.88) / w100;
     title.style.setProperty("--intro-big", F.toFixed(1) + "px");
     title.style.transform = "translateY(" + (-s * 3.2 + (hc.y - H / 2)).toFixed(1) + "px)";
 
     /* tips spaced evenly along the heart */
-    var N = narrow ? 52 : 76, dense = [], len = [0];
+    var N = narrow ? 36 : 54, dense = [], len = [0];
     for (var i = 0; i <= 900; i++) dense.push(toScreen(heart(i / 900 * Math.PI * 2)));
     for (i = 1; i < dense.length; i++) len.push(len[i - 1] + Math.hypot(dense[i].x - dense[i - 1].x, dense[i].y - dense[i - 1].y));
     var total = len[len.length - 1], tips = [], j = 0;
@@ -68,36 +92,29 @@
       var want = (k + 0.5) / N * total;
       while (len[j + 1] < want) j++;
       var f = (want - len[j]) / (len[j + 1] - len[j]);
-      tips.push({ x: dense[j].x + (dense[j + 1].x - dense[j].x) * f, y: dense[j].y + (dense[j + 1].y - dense[j].y) * f });
+      tips.push({ x: dense[j].x + (dense[j + 1].x - dense[j].x) * f, y: dense[j].y + (dense[j + 1].y - dense[j].y) * f, inner: true });
+      /* a second line between each pair, starting further out: their tips draw a bigger heart */
+      var g = (k + 1) / N * total, jj = 0;
+      while (len[jj + 1] < g && jj < len.length - 2) jj++;
+      var ff = (g - len[jj]) / (len[jj + 1] - len[jj]);
+      var px = dense[jj].x + (dense[jj + 1].x - dense[jj].x) * ff, py = dense[jj].y + (dense[jj + 1].y - dense[jj].y) * ff;
+      tips.push({ x: hc.x + (px - hc.x) * OUTER, y: hc.y + (py - hc.y) * OUTER, inner: false });
     }
 
     /* each line follows one smooth flow outward from its tip, swirling and waving like a contour.
        Because every line follows the same flow, neighbouring lines never cross. */
-    var R = Math.max(W, H) * 0.55, step = 5;
-    function flow(x, y) {
-      var dx = x - hc.x, dy = y - hc.y, r = Math.hypot(dx, dy);
-      var ramp = clamp((r - 9 * s) / (12 * s), 0, 1); ramp *= ramp;
-      return Math.atan2(dy, dx) + (0.5 * r / R + 0.3 * Math.sin(x / (0.4 * R) - y / (0.55 * R) + 0.6) + 0.07 * Math.sin(x / (0.13 * R) + y / (0.17 * R))) * ramp;
-    }
+    R = Math.max(W, H) * 0.55; S = s;
     lines = tips.map(function (tip) {
-      var th = Math.atan2(tip.y - hc.y, tip.x - hc.x);
-      var pts = [{ x: tip.x, y: tip.y }], x = tip.x, y = tip.y, d = 0;
-      while (d < R * 4 && x > -80 && x < W + 80 && y > -80 && y < H + 80) {
-        var a = flow(x, y), mx = x + Math.cos(a) * step / 2, my = y + Math.sin(a) * step / 2, a2 = flow(mx, my);
-        x += Math.cos(a2) * step; y += Math.sin(a2) * step; d += step;
-        pts.push({ x: x, y: y });
-      }
-      var cum = [0];
-      for (var m = 1; m < pts.length; m++) cum.push(cum[m - 1] + step);
-      return { tip: tip, th: th, pts: pts, cum: cum, len: d };
+      var ln = { tip: tip, th: Math.atan2(tip.y - hc.y, tip.x - hc.x) };
+      trace(ln);
+      return ln;
     });
 
     svg.setAttribute("viewBox", "0 0 " + W.toFixed(1) + " " + H.toFixed(1));
     svg.textContent = "";
     lines.forEach(function (ln, i) {
-      var d = "M" + ln.pts.map(function (p) { return p.x.toFixed(1) + " " + p.y.toFixed(1); }).join("L");
       var path = document.createElementNS(NS, "path");
-      path.setAttribute("d", d);
+      path.setAttribute("d", pathD(ln));
       if (!drawn && !reduce) {
         path.style.strokeDasharray = ln.len.toFixed(0);
         path.style.strokeDashoffset = ln.len.toFixed(0);
@@ -115,7 +132,12 @@
       requestAnimationFrame(function () { requestAnimationFrame(function () {
         lines.forEach(function (ln) { ln.path.style.strokeDashoffset = "0"; ln.dot.style.opacity = ""; });
       }); });
-    }
+      /* once drawn in, the lines are free to move with the scroll */
+      setTimeout(function () {
+        lines.forEach(function (ln) { ln.path.style.strokeDasharray = ""; ln.path.style.strokeDashoffset = ""; ln.path.style.transition = ""; });
+        live = true; update();
+      }, 2400);
+    } else live = !reduce;
     drawn = true;
 
     assign();
@@ -126,7 +148,7 @@
   /* "Fernando's" rides the lines off the top of the heart, "virtual café" the bottom, left to right */
   function assign() {
     var upper = [], lower = [];
-    lines.forEach(function (ln) { (ln.th < 0 ? upper : lower).push(ln); });
+    lines.forEach(function (ln) { if (ln.tip.inner) (ln.th < 0 ? upper : lower).push(ln); });
     upper.sort(function (a, b) { return a.th - b.th; });       /* left, over the top, to right */
     lower.sort(function (a, b) { return b.th - a.th; });       /* left, under the point, to right */
     seed = 11;
@@ -160,7 +182,7 @@
     return { x: p.x + (q.x - p.x) * g, y: p.y + (q.y - p.y) * g, a: Math.atan2(q.y - p.y, q.x - p.x) };
   }
 
-  var HOP = 0.2, DUR = 0.56;
+  var HOP = 0.2, DUR = 0.56, OUTER = 1.3;
   function update() {
     if (intro.hidden || !lines.length) return;
     var rr = run.getBoundingClientRect();
@@ -169,6 +191,10 @@
     if (reduce) p = 0;
     hint.style.opacity = clamp(1 - p * 6, 0, 1) * 0.85;
     svg.style.opacity = (0.85 + p * 0.3).toFixed(3);
+    if (live && Math.abs(p - twist) > 0.001) {
+      twist = p;
+      lines.forEach(function (ln) { trace(ln); ln.path.setAttribute("d", pathD(ln)); });
+    }
     letters.forEach(function (l) {
       var u = clamp((p - l.start) / DUR, 0, 1);
       if (u <= 0) { l.el.style.transform = ""; l.el.style.opacity = ""; return; }
@@ -190,18 +216,20 @@
     });
   }
 
-  /* ---------- beans gathering at the bottom, in step with the menu's bean wall ---------- */
-  var bwrap = intro.querySelector(".intro-beans"), canvas = bwrap.querySelector("canvas"), ctx = canvas.getContext("2d");
+  /* ---------- beans: a few already on the first screen, gathering into the menu's bean wall ---------- */
+  var canvas = intro.querySelector(".intro-bg"), ctx = canvas.getContext("2d");
   var atlas = new Image(); atlas.src = "assets/img/beans.webp";
   var CW = 160, CH = 136, BEAN = 116, VARIANTS = 32;
   var bw = 0, bh = 0;
   function paintBeans() {
-    if (!atlas.complete || !atlas.naturalWidth) return;
-    var r = bwrap.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (!atlas.complete || !atlas.naturalWidth || intro.hidden) return;
+    var r = intro.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
     if (!r.width || (Math.round(r.width) === bw && Math.round(r.height) === bh)) return;
     bw = Math.round(r.width); bh = Math.round(r.height);
     canvas.width = Math.round(bw * dpr); canvas.height = Math.round(bh * dpr);
+    var vh = stage.getBoundingClientRect().height || window.innerHeight;
     var L = bw < 640 ? 26 : 32, sx = L * 0.52, sy = L * 0.4;
+    var y0 = vh * 0.86; /* the first stray beans show near the bottom of the first screen */
     seed = 5;
     var beans = [];
     for (var y = -1; y * sy < bh + L; y++) {
@@ -210,13 +238,11 @@
           x: x * sx + (y % 2 ? sx / 2 : 0) + (rand() - 0.5) * sx * 0.8, y: y * sy + (rand() - 0.5) * sy * 0.9,
           a: rand() * Math.PI * 2, s: 0.86 + rand() * 0.28, v: Math.floor(rand() * VARIANTS), keep: rand()
         };
-        /* a few scattered beans at first, then more and more until the pile is full */
-        var q = clamp((b.y / bh - 0.02) / 0.94, 0, 1);
-        var want = q * q * (3 - 2 * q);
-        if (b.keep < Math.pow(want, 1.6)) beans.push(b);
+        var y1 = vh * 1.12, q = clamp((b.y - y1) / (bh - y1 - L * 0.5), 0, 1);
+        if (b.y > y0 && b.keep < (b.y < y1 ? 0.004 + 0.02 * (b.y - y0) / (y1 - y0) : 0.024 + Math.pow(q, 1.5))) beans.push(b);
       }
     }
-    for (var i = beans.length - 1; i > 0; i--) { var j = Math.floor(rand() * (i + 1)), t = beans[i]; beans[i] = beans[j]; beans[j] = t; }
+    for (var i = beans.length - 1; i > 0; i--) { var jx = Math.floor(rand() * (i + 1)), t = beans[i]; beans[i] = beans[jx]; beans[jx] = t; }
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     beans.forEach(function (b) {
       var k = (L / BEAN) * b.s * dpr, w = CW * k, h = CH * k, row = b.v * CH;
@@ -241,11 +267,11 @@
   function start() {
     build();
     window.addEventListener("scroll", onScroll, { passive: true });
-    if ("ResizeObserver" in window) new ResizeObserver(onResize).observe(stage);
+    if ("ResizeObserver" in window) { new ResizeObserver(onResize).observe(stage); new ResizeObserver(paintBeans).observe(intro); }
     else window.addEventListener("resize", onResize);
   }
   /* wait for the display font, so letters are measured at their real size */
   if (document.fonts && document.fonts.load) {
-    document.fonts.load('100px "Anton"').then(start, start);
+    document.fonts.load('800 100px "Bricolage Grotesque"').then(start, start);
   } else start();
 })();
