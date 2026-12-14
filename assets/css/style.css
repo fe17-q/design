@@ -655,13 +655,18 @@ html.brewing, html.brewing body { overflow: hidden; }
   --ink: #f6ead8; --muted: #dccab4; --line: rgba(246, 234, 216, .38); --paper: #1a0d06; --crema: #e7ad66;
   color: var(--ink);
 }
-.bean-wall { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; display: block; }
+.bean-wall { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; display: block; filter: brightness(.68) saturate(.8) contrast(1.06); }
 .bean-scrim {
   position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
     radial-gradient(ellipse 120% 80% at 50% 50%, transparent 45%, rgba(10, 4, 1, .5)),
     linear-gradient(100deg, rgba(14, 6, 2, .5), rgba(14, 6, 2, .12) 70%),
     linear-gradient(180deg, rgba(14, 6, 2, .3), transparent 50%);
+}
+/* fine film grain ties the photographed beans together into one picture */
+.bean-scrim::after {
+  content: ""; position: absolute; inset: 0; opacity: .22; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.2 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 .menu-wrap { position: relative; }
 .menu-head h1, .menu-head .role, .menu-head .menu-intro, .menu-head .label, .menu-foot {

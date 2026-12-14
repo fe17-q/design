@@ -31,7 +31,7 @@
 
   function layout() {
     seed = 7; beans = [];
-    var sx = L * 0.6, sy = L * 0.46;
+    var sx = L * 0.52, sy = L * 0.4;
     var cols = Math.ceil(cw / sx) + 2, rows = Math.ceil(ch / sy) + 2;
     for (var r = -1; r < rows; r++) {
       for (var q = -1; q < cols; q++) {
@@ -39,7 +39,7 @@
           x: q * sx + (r % 2 ? sx / 2 : 0) + (rand() - 0.5) * sx * 0.8,
           y: r * sy + (rand() - 0.5) * sy * 0.9,
           a: rand() * Math.PI * 2,
-          s: 0.88 + rand() * 0.24,
+          s: 0.86 + rand() * 0.28,
           v: Math.floor(rand() * VARIANTS),
           dir: rand() < 0.5 ? -1 : 1,
           t: 0, target: 0, hold: 0, delay: 0, locked: false
@@ -88,19 +88,19 @@
     ctx.translate(b.x * dpr, b.y * dpr);
     ctx.rotate(b.a);
     /* the shadow stays on the pile and spreads a little as the bean lifts */
-    ctx.globalAlpha = 1 - lift * 0.35;
-    var g = 1 + lift * 0.18;
-    ctx.drawImage(atlas, 0, sy, CW, CH, -w * g / 2 + lift * 2 * dpr, -h * g / 2 + lift * 3 * dpr, w * g, h * g);
+    ctx.globalAlpha = 1 - lift * 0.2;
+    var g = 1 + lift * 0.06;
+    ctx.drawImage(atlas, 0, sy, CW, CH, -w * g / 2, -h * g / 2, w * g, h * g);
     ctx.globalAlpha = 1;
     /* the bean: lifts slightly and turns over its long axis */
-    ctx.translate(0, -lift * 3 * dpr);
-    var up = 1 + lift * 0.06;
+    ctx.translate(0, -lift * 1 * dpr);
+    var up = 1 + lift * 0.02;
     ctx.scale(up * (b.dir < 0 ? -1 : 1), up * Math.max(0.04, Math.abs(c)));
     var col = c >= 0 ? CW : CW * 2;
     ctx.drawImage(atlas, col, sy, CW, CH, -w / 2, -h / 2, w, h);
     /* the face turning away from the light goes darker */
     if (lift > 0.02 && dark) {
-      ctx.globalAlpha = lift * 0.55;
+      ctx.globalAlpha = lift * 0.6;
       ctx.drawImage(dark, col, sy, CW, CH, -w / 2, -h / 2, w, h);
     }
     ctx.restore();
@@ -129,14 +129,14 @@
     var nd = Math.min(2, window.devicePixelRatio || 1);
     if (nw === cw && nh === ch && nd === dpr && beans.length) { measureLocks(); return; }
     cw = nw; ch = nh; dpr = nd;
-    L = cw < 640 ? 36 : 46;
+    L = cw < 640 ? 26 : 32;
     canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
     layout(); measureLocks(); paint();
   }
 
   /* ---------- interaction ---------- */
   var active = [], raf = 0, last = 0;
-  var HOLD = 1600, TURN = 560, BACK = 950, RADIUS = 44;
+  var HOLD = 1600, TURN = 620, BACK = 1100, RADIUS = 38;
 
   function touchBeans(px, py) {
     if (overText(px, py)) return;
