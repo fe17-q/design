@@ -1,8 +1,9 @@
 /* Bean wall: the home page sits on a pile of roasted beans, smooth side up.
    Move the cursor (or a finger) over them and the beans nearby roll over to show
    their crease, then slowly roll back. Beans under the text and the menu stay put.
-   The beans are pre-rendered 3D sprites (assets/img/beans.webp): 8 beans, each in
-   13 frames of one roll from the smooth side to the crease side. */
+   The beans are real roasted beans, photographed from both sides and cut out
+   (assets/img/beans.webp): each row holds one bean's soft shadow, its smooth side
+   and its crease side. A roll squashes the smooth side flat, then opens the crease side. */
 (function () {
   var view = document.querySelector(".menu-view");
   if (!view) return;
@@ -16,8 +17,8 @@
   var ctx = canvas.getContext("2d");
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-  var CELL = 112, BEAN = 96, FRAMES = 13, VARIANTS = 8;   /* atlas layout, in atlas pixels */
-  var atlas = new Image();
+  var CW = 160, CH = 136, BEAN = 116, VARIANTS = 32;   /* atlas layout, in atlas pixels */
+  var atlas = new Image(), dark = null;
   atlas.src = "assets/img/beans.webp";
 
   /* seeded random, so the pile is the same on every visit */
@@ -81,20 +82,33 @@
   }
 
   function drawBean(b) {
-    var p = ease(b.t), lift = Math.sin(p * Math.PI);
-    var f = Math.round(p * (FRAMES - 1));
-    var size = (CELL / BEAN) * L * b.s * (1 + lift * 0.07) * dpr;
+    var p = ease(b.t), lift = Math.sin(p * Math.PI), c = Math.cos(p * Math.PI);
+    var k = (L / BEAN) * b.s * dpr, w = CW * k, h = CH * k, sy = b.v * CH;
     ctx.save();
-    ctx.translate(b.x * dpr, (b.y - lift * 2) * dpr);
+    ctx.translate(b.x * dpr, b.y * dpr);
     ctx.rotate(b.a);
-    if (b.dir < 0) ctx.scale(1, -1);
-    ctx.drawImage(atlas, f * CELL, b.v * CELL, CELL, CELL, -size / 2, -size / 2, size, size);
+    /* the shadow stays on the pile and spreads a little as the bean lifts */
+    ctx.globalAlpha = 1 - lift * 0.35;
+    var g = 1 + lift * 0.18;
+    ctx.drawImage(atlas, 0, sy, CW, CH, -w * g / 2 + lift * 2 * dpr, -h * g / 2 + lift * 3 * dpr, w * g, h * g);
+    ctx.globalAlpha = 1;
+    /* the bean: lifts slightly and turns over its long axis */
+    ctx.translate(0, -lift * 3 * dpr);
+    var up = 1 + lift * 0.06;
+    ctx.scale(up * (b.dir < 0 ? -1 : 1), up * Math.max(0.04, Math.abs(c)));
+    var col = c >= 0 ? CW : CW * 2;
+    ctx.drawImage(atlas, col, sy, CW, CH, -w / 2, -h / 2, w, h);
+    /* the face turning away from the light goes darker */
+    if (lift > 0.02 && dark) {
+      ctx.globalAlpha = lift * 0.55;
+      ctx.drawImage(dark, col, sy, CW, CH, -w / 2, -h / 2, w, h);
+    }
     ctx.restore();
   }
 
   function paint(x0, y0, x1, y1) {
     if (!ready) return;
-    var pad = L * 0.8;
+    var pad = L * 1.1;
     ctx.save();
     if (x0 !== undefined) {
       var X0 = Math.floor(x0 * dpr), Y0 = Math.floor(y0 * dpr);
@@ -115,7 +129,7 @@
     var nd = Math.min(2, window.devicePixelRatio || 1);
     if (nw === cw && nh === ch && nd === dpr && beans.length) { measureLocks(); return; }
     cw = nw; ch = nh; dpr = nd;
-    L = cw < 640 ? 38 : 50;
+    L = cw < 640 ? 36 : 46;
     canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
     layout(); measureLocks(); paint();
   }
@@ -176,7 +190,18 @@
     view.addEventListener("touchmove", function (e) { var t = e.touches[0]; fromPoint(t.clientX, t.clientY); }, { passive: true });
   }
 
-  function go() { ready = true; if (cw) paint(); }
+  function go() {
+    /* a black copy of every bean, used to shade a bean while it turns */
+    try {
+      dark = document.createElement("canvas");
+      dark.width = atlas.naturalWidth; dark.height = atlas.naturalHeight;
+      var d = dark.getContext("2d");
+      d.drawImage(atlas, 0, 0);
+      d.globalCompositeOperation = "source-in";
+      d.fillStyle = "#0b0402"; d.fillRect(0, 0, dark.width, dark.height);
+    } catch (e) { dark = null; }
+    ready = true; if (cw) paint();
+  }
   if (atlas.complete && atlas.naturalWidth) go(); else atlas.addEventListener("load", go);
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
