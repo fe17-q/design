@@ -70,7 +70,7 @@
     if (r.width === W && r.height === H && lines.length) { measureLetters(); update(); return; }
     W = r.width; H = r.height;
     var narrow = W < 640;
-    var HW = narrow ? W * 0.72 : Math.min(W * 0.52, H * 0.66 * 32 / 29);
+    var HW = narrow ? W * 0.76 : Math.min(W * 0.58, H * 0.7 * 32 / 29);
     var s = HW / 32;
     hc = { x: W / 2, y: H * 0.49 };
     function toScreen(p) { return { x: hc.x + s * p.x, y: hc.y - s * (p.y + 2.5) }; }
@@ -79,7 +79,7 @@
     var big = title.querySelector(".intro-big");
     title.style.setProperty("--intro-big", "100px");
     var w100 = big.getBoundingClientRect().width || 400;
-    F = 100 * HW * (narrow ? 1.0 : 0.88) / w100;
+    F = 100 * HW * (narrow ? 1.12 : 0.98) / w100;
     title.style.setProperty("--intro-big", F.toFixed(1) + "px");
     title.style.transform = "translateY(" + (-s * 3.2 + (hc.y - H / 2)).toFixed(1) + "px)";
 
@@ -223,7 +223,7 @@
   var bw = 0, bh = 0;
   function paintBeans() {
     if (!atlas.complete || !atlas.naturalWidth || intro.hidden) return;
-    var r = intro.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    var r = canvas.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
     if (!r.width || (Math.round(r.width) === bw && Math.round(r.height) === bh)) return;
     bw = Math.round(r.width); bh = Math.round(r.height);
     canvas.width = Math.round(bw * dpr); canvas.height = Math.round(bh * dpr);
