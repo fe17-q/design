@@ -19,7 +19,7 @@
 
   var CW = 160, CH = 136, BEAN = 116, VARIANTS = 32;   /* atlas layout, in atlas pixels */
   var atlas = new Image(), dark = null;
-  atlas.src = "assets/img/beans.webp";
+  atlas.src = "assets/img/beans.webp?v=2";
 
   /* seeded random, so the pile is the same on every visit */
   var seed = 7;
@@ -27,7 +27,7 @@
   function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
 
   var beans = [], cw = 0, ch = 0, dpr = 1, L = 44, ready = false;
-  var BG = "#160b05";
+  var BG = "#070100"; /* the colour between the beans; the bean photos already carry the wall's darker grade */
 
   function layout() {
     seed = 7; beans = [];
