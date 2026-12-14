@@ -209,7 +209,7 @@
     canvas.width = Math.round(bw * dpr); canvas.height = Math.round(bh * dpr);
     var vh = stage.getBoundingClientRect().height || window.innerHeight;
     var L = bw < 640 ? 26 : 32, sx = L * 0.52, sy = L * 0.4;
-    var y0 = vh * 0.62; /* the first stray beans show near the bottom of the first screen */
+    var y0 = vh * 0.86; /* the first stray beans show near the bottom of the first screen */
     seed = 5;
     var beans = [];
     for (var y = -1; y * sy < bh + L; y++) {
@@ -218,8 +218,8 @@
           x: x * sx + (y % 2 ? sx / 2 : 0) + (rand() - 0.5) * sx * 0.8, y: y * sy + (rand() - 0.5) * sy * 0.9,
           a: rand() * Math.PI * 2, s: 0.86 + rand() * 0.28, v: Math.floor(rand() * VARIANTS), keep: rand()
         };
-        var y1 = vh * 1.2, q = clamp((b.y - y1) / (bh - y1 - L * 0.5), 0, 1);
-        if (b.y > y0 && b.keep < (b.y < y1 ? 0.0035 : 0.0035 + Math.pow(q, 1.8))) beans.push(b);
+        var y1 = vh * 1.12, q = clamp((b.y - y1) / (bh - y1 - L * 0.5), 0, 1);
+        if (b.y > y0 && b.keep < (b.y < y1 ? 0.004 + 0.02 * (b.y - y0) / (y1 - y0) : 0.024 + Math.pow(q, 1.5))) beans.push(b);
       }
     }
     for (var i = beans.length - 1; i > 0; i--) { var jx = Math.floor(rand() * (i + 1)), t = beans[i]; beans[i] = beans[jx]; beans[jx] = t; }
