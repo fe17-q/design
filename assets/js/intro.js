@@ -84,7 +84,7 @@
     W = r.width; H = r.height;
     var narrow = W < 640;
     var HW = narrow ? W * 0.76 : Math.min(W * 0.58, H * 0.7 * 32 / 29);   /* sets the size of the name */
-    var D = narrow ? W * 0.98 : Math.min(H * 0.82, HW * 1.3);                  /* the flower, tip to tip */
+    var D = narrow ? W * 0.8 : Math.min(H * 0.66, HW * 1.1);                  /* the flower, tip to tip */
     var s = D / 32;
     hc = { x: W / 2, y: H * 0.5 };
     function toScreen(p) { return { x: hc.x + s * p.x, y: hc.y - s * p.y }; }
@@ -197,7 +197,7 @@
     return { x: p.x + (q.x - p.x) * g, y: p.y + (q.y - p.y) * g, a: Math.atan2(q.y - p.y, q.x - p.x) };
   }
 
-  var HOP = 0.2, DUR = 0.56, OUTER = 1.2;
+  var HOP = 0.2, DUR = 0.56, OUTER = 1.42;
   /* Scrolling sets where the animation should be; it then glides there, so wheel steps and
      trackpad flicks turn into one smooth motion instead of jumps. */
   var shown = -1, gliding = 0, lastT = 0;
