@@ -39,6 +39,30 @@
   }
 
   var W = 0, H = 0, lines = [], drawn = false, F = 100, hc = { x: 0, y: 0 };
+  var R = 1, S = 1, STEP = 5, twist = 0, live = false;
+
+  /* every line follows one smooth flow outward from its tip, swirling and waving like a contour.
+     Because they all follow the same flow, neighbouring lines never cross. Scrolling slowly
+     winds the flow further, so the lines twist and drift as you go. */
+  function flow(x, y) {
+    var dx = x - hc.x, dy = y - hc.y, r = Math.hypot(dx, dy);
+    var ramp = clamp((r - 9 * S) / (12 * S), 0, 1); ramp *= ramp;
+    return Math.atan2(dy, dx) + ((0.5 + 0.55 * twist) * r / R
+      + 0.3 * Math.sin(x / (0.4 * R) - y / (0.55 * R) + 0.6 + 2.4 * twist)
+      + 0.07 * Math.sin(x / (0.13 * R) + y / (0.17 * R) - 1.5 * twist)) * ramp;
+  }
+  function trace(ln) {
+    var x = ln.tip.x, y = ln.tip.y, d = 0, pts = [{ x: x, y: y }];
+    while (d < R * 4 && x > -80 && x < W + 80 && y > -80 && y < H + 80) {
+      var a = flow(x, y), a2 = flow(x + Math.cos(a) * STEP / 2, y + Math.sin(a) * STEP / 2);
+      x += Math.cos(a2) * STEP; y += Math.sin(a2) * STEP; d += STEP;
+      pts.push({ x: x, y: y });
+    }
+    var cum = [0];
+    for (var m = 1; m < pts.length; m++) cum.push(cum[m - 1] + STEP);
+    ln.pts = pts; ln.cum = cum; ln.len = d;
+  }
+  function pathD(ln) { return "M" + ln.pts.map(function (p) { return p.x.toFixed(1) + " " + p.y.toFixed(1); }).join("L"); }
 
   function build() {
     var r = stage.getBoundingClientRect();
@@ -79,31 +103,18 @@
 
     /* each line follows one smooth flow outward from its tip, swirling and waving like a contour.
        Because every line follows the same flow, neighbouring lines never cross. */
-    var R = Math.max(W, H) * 0.55, step = 5;
-    function flow(x, y) {
-      var dx = x - hc.x, dy = y - hc.y, r = Math.hypot(dx, dy);
-      var ramp = clamp((r - 9 * s) / (12 * s), 0, 1); ramp *= ramp;
-      return Math.atan2(dy, dx) + (0.5 * r / R + 0.3 * Math.sin(x / (0.4 * R) - y / (0.55 * R) + 0.6) + 0.07 * Math.sin(x / (0.13 * R) + y / (0.17 * R))) * ramp;
-    }
+    R = Math.max(W, H) * 0.55; S = s;
     lines = tips.map(function (tip) {
-      var th = Math.atan2(tip.y - hc.y, tip.x - hc.x);
-      var pts = [{ x: tip.x, y: tip.y }], x = tip.x, y = tip.y, d = 0;
-      while (d < R * 4 && x > -80 && x < W + 80 && y > -80 && y < H + 80) {
-        var a = flow(x, y), mx = x + Math.cos(a) * step / 2, my = y + Math.sin(a) * step / 2, a2 = flow(mx, my);
-        x += Math.cos(a2) * step; y += Math.sin(a2) * step; d += step;
-        pts.push({ x: x, y: y });
-      }
-      var cum = [0];
-      for (var m = 1; m < pts.length; m++) cum.push(cum[m - 1] + step);
-      return { tip: tip, th: th, pts: pts, cum: cum, len: d };
+      var ln = { tip: tip, th: Math.atan2(tip.y - hc.y, tip.x - hc.x) };
+      trace(ln);
+      return ln;
     });
 
     svg.setAttribute("viewBox", "0 0 " + W.toFixed(1) + " " + H.toFixed(1));
     svg.textContent = "";
     lines.forEach(function (ln, i) {
-      var d = "M" + ln.pts.map(function (p) { return p.x.toFixed(1) + " " + p.y.toFixed(1); }).join("L");
       var path = document.createElementNS(NS, "path");
-      path.setAttribute("d", d);
+      path.setAttribute("d", pathD(ln));
       if (!drawn && !reduce) {
         path.style.strokeDasharray = ln.len.toFixed(0);
         path.style.strokeDashoffset = ln.len.toFixed(0);
@@ -121,7 +132,12 @@
       requestAnimationFrame(function () { requestAnimationFrame(function () {
         lines.forEach(function (ln) { ln.path.style.strokeDashoffset = "0"; ln.dot.style.opacity = ""; });
       }); });
-    }
+      /* once drawn in, the lines are free to move with the scroll */
+      setTimeout(function () {
+        lines.forEach(function (ln) { ln.path.style.strokeDasharray = ""; ln.path.style.strokeDashoffset = ""; ln.path.style.transition = ""; });
+        live = true; update();
+      }, 2400);
+    } else live = !reduce;
     drawn = true;
 
     assign();
@@ -175,6 +191,10 @@
     if (reduce) p = 0;
     hint.style.opacity = clamp(1 - p * 6, 0, 1) * 0.85;
     svg.style.opacity = (0.85 + p * 0.3).toFixed(3);
+    if (live && Math.abs(p - twist) > 0.001) {
+      twist = p;
+      lines.forEach(function (ln) { trace(ln); ln.path.setAttribute("d", pathD(ln)); });
+    }
     letters.forEach(function (l) {
       var u = clamp((p - l.start) / DUR, 0, 1);
       if (u <= 0) { l.el.style.transform = ""; l.el.style.opacity = ""; return; }
